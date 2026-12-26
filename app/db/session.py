@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.orm import DeclarativeBase
 
-from config import settings
+from app.core.config import settings
 
 engine = create_async_engine(settings.database_url)
 
@@ -26,7 +26,7 @@ async def get_db():
         yield db
 
 
-type Database = Annotated[AsyncSession, Depends(get_db)]
+type Session = Annotated[AsyncSession, Depends(get_db)]
 
 # Collegamento ASINCRONO sqlite
 

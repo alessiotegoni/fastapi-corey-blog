@@ -6,23 +6,21 @@ from sqlalchemy import make_url, pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-import models  # noqa: F401
+import app.db.models as models  # noqa: F401
 from alembic import context
-from config import settings
-from database import Base
+from app.core.config import settings
+from app.db.session import Base
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
 
-# TODO: le righe qui sotto sono essenziali per permettere
-# ad almebic di leggere il nostro database_url dalle settings
-database_url_obj = make_url(settings.database_url)
-database_url_escaped = database_url_obj.render_as_string(
-    hide_password=False
-).replace("%", "%%")
-
-config.set_main_option("sqlalchemy.url", database_url_escaped)
+# IMPORTANTE!
+# la righe qui sotto e' essenziale per permettere
+# ad alembic di leggere il nostro url dalle settings
+config.set_main_option(
+    "sqlalchemy.url", settings.database_direct_url or settings.database_url
+)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

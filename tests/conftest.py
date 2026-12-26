@@ -15,10 +15,9 @@
 # parametro e pytest gli passa il valore prodotto:
 #
 #   @pytest.mark.anyio
-#   async def test_login_returns_token(client):   # "client" e' una fixture
-#       await create_test_user(client)
-#       token = await login_user(client)
-#       assert token
+#   async def test_me(client, auth_headers):   # due fixture
+#       response = await client.get("/api/users/me", headers=auth_headers)
+#       assert response.status_code == 200
 #
 # Lo `scope` dice ogni quanto la fixture viene ricreata:
 #   - scope="session": una volta per tutta la run (cose costose e condivisibili)
@@ -27,11 +26,27 @@
 # Le fixture si richiedono a catena. Quando un test chiede `client`, pytest
 # costruisce questo albero e al termine del test fa il teardown in ordine inverso:
 #
-#   client
-#     +-- db_session
-#     |     +-- test_engine        (session)
-#     |     +-- setup_database     (session)
-#     +-- mocked_aws
+#   auth_headers
+#     +-- registered_user
+#           +-- client
+#                 +-- db_session
+#                 |     +-- test_engine        (session)
+#                 |     +-- setup_database     (session)
+#                 +-- mocked_aws
+#
+# Dentro un singolo test ogni fixture viene creata una volta sola: se il test
+# chiede sia `client` sia `auth_headers`, il client è lo stesso oggetto.
+#
+# DOVE STANNO LE FIXTURE
+# pytest cerca un conftest.py in ogni cartella. Quelle definite qui valgono per
+# tutti i test; tests/services/conftest.py aggiunge fixture che servono solo ai
+# test dei service. Una fixture usata da un solo file può stare nel file stesso
+# (vedi `five_posts` in tests/api/test_posts.py).
+#
+# CARTELLE
+#   tests/unit/      un pezzo di codice isolato, niente database (millisecondi)
+#   tests/services/  i service chiamati direttamente, con il database di test
+#   tests/api/       l'app intera via HTTP in memoria, con il database di test
 #
 # PRECONDIZIONI
 #   1. Il database `test_blog` deve esistere gia' (CREATE DATABASE test_blog;):
@@ -47,8 +62,10 @@
 # -v Permette di vedere piu dettagli in console
 # -s Permette di vedere i print per ogni test senza che essi falliscano
 # uv run pytest tests/ -v (testa tutti i moduli)
-# uv run pytest tests/test_users.py -v (testa un solo modulo)
-# uv run pytest tests/test_users.py::test_forgot_password_sends_email -v (testa una sola funzione di un modulo)
+# uv run pytest tests/unit -v (solo una cartella: questi non toccano il database)
+# uv run pytest tests/api/test_users.py -v (testa un solo modulo)
+# uv run pytest tests/api/test_users.py::test_forgot_password_sends_email -v (testa una sola funzione di un modulo)
+# uv run pytest tests/ -v -rsx (a fine run elenca i test saltati e gli xfail, con il motivo)
 
 import asyncio
 import os
@@ -124,8 +141,9 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import NullPool
 
-from database import Base, get_db
-from main import app
+from app.db.session import Base, get_db
+from app.main import app
+from tests.helpers import auth_header, create_test_user, login_user
 
 # Registra il plugin anyio, che permette di eseguire test e fixture
 # `async def` (ogni test async richiede anche @pytest.mark.anyio).
@@ -158,7 +176,7 @@ def test_engine():
     )
 
 
-## Setup Database
+## Setup Session
 # Crea tutte le tabelle dei models (Base.metadata) all'inizio della run e le
 # cancella alla fine. Le tabelle nascono da `create_all`, non dalle migrazioni
 # Alembic. `run_sync` serve perche' create_all/drop_all sono funzioni sincrone
@@ -250,7 +268,7 @@ def mocked_aws():
 #
 # - dependency_overrides[get_db]: dice a FastAPI "quando una route chiede
 #   `get_db`, dalle invece la sessione di test". Cosi' tutte le route con
-#   `db: Database` lavorano dentro la transazione che viene annullata a fine test.
+#   `db: Session` lavorano dentro la transazione che viene annullata a fine test.
 # - ASGITransport(app=app): httpx chiama l'app direttamente in memoria, senza
 #   aprire porte ne' avviare un server.
 # - base_url="http://test": valore fittizio, serve solo a costruire gli URL.
@@ -279,56 +297,27 @@ async def client(
     app.dependency_overrides.clear()
 
 
-## Auth Helpers
-# Funzioni normali (non fixture): prendono parametri e i test le chiamano quando
-# servono. Passano dalle API vere, quindi testano anche gli endpoint.
+## Utente registrato e header di autenticazione
+# Quasi ogni test delle API ha bisogno di un utente loggato. Senza fixture ogni
+# test ripeterebbe le stesse tre righe (registrazione, login, header).
+#
+# Le due fixture sono separate perché alcuni test vogliono i dati dell'utente
+# (per esempio il suo id), altri solo l'header:
+#
+#   async def test_create_post_success(client, registered_user, auth_headers):
+#       ...  registered_user["id"] e auth_headers sono dello stesso utente
 
 
-# Registra un utente con POST /api/users e ne restituisce i dati (JSON).
-# L'assert include il testo della risposta, cosi' se la registrazione fallisce
-# il messaggio del test mostra subito il motivo.
-async def create_test_user(
-    client: AsyncClient,
-    *,
-    username: str = "testuser",
-    email: str = "test@example.com",
-    password: str = "testpassword123",
-    confirm_password: str = "testpassword123",
-) -> dict:
-    response = await client.post(
-        "/api/users",
-        json={
-            "username": username,
-            "email": email,
-            "password": password,
-            "confirm_password": confirm_password,
-        },
-    )
-    assert response.status_code == 201, (
-        f"Failed to create user: {response.text}"
-    )
-    return response.json()
+# Registra l'utente di default (testuser / test@example.com) e ne restituisce
+# il JSON di risposta.
+@pytest.fixture
+async def registered_user(client: AsyncClient) -> dict:
+    return await create_test_user(client)
 
 
-# Fa il login con POST /api/auth/token e restituisce l'access token (JWT).
-# `data=` invia il body come form (non JSON), come richiede OAuth2PasswordRequestForm.
-async def login_user(
-    client: AsyncClient,
-    email: str = "test@example.com",
-    password: str = "testpassword123",
-) -> str:
-    response = await client.post(
-        "/api/auth/token",
-        data={
-            "username": email,
-            "password": password,
-        },
-    )
-    assert response.status_code == 200, f"Failed to login: {response.text}"
-    return response.json()["access_token"]
-
-
-# Costruisce l'header HTTP da passare alle route protette, per esempio:
-# client.get("/api/users/me", headers=auth_header(token))
-def auth_header(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
+# Fa il login con l'utente di registered_user e restituisce l'header
+# {"Authorization": "Bearer <token>"} da passare alle route protette.
+@pytest.fixture
+async def auth_headers(client: AsyncClient, registered_user: dict) -> dict[str, str]:
+    token = await login_user(client)
+    return auth_header(token)

@@ -1,5 +1,12 @@
+from pathlib import Path
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Cartella app/, calcolata da questo file (app/core/config.py -> app/).
+# Serve a trovare static/ e templates/ indipendentemente dalla cartella da cui
+# viene lanciato il server o pytest.
+APP_DIR = Path(__file__).resolve().parent.parent
 
 # E' come @t3-oss/env-core in typescript, carica, valida e tipizza
 # le variabili d'ambiente, la differenza e' che qui non devi
@@ -14,6 +21,7 @@ class Settings(BaseSettings):
     )
 
     database_url: str
+    database_direct_url: str | None
 
     secret_key: SecretStr
     algorithm: str = "HS256"

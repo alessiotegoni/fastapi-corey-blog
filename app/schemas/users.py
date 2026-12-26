@@ -37,6 +37,8 @@ class UserCreate(UserBase):
         return self
 
 
+# La password non si cambia da qui: ha un endpoint dedicato
+# (PATCH /api/auth/change-password) che verifica prima quella attuale.
 class UserUpdate(BaseModel):
     username: Annotated[
         str | None,
@@ -48,20 +50,6 @@ class UserUpdate(BaseModel):
         Field(default=None, max_length=120),
         AfterValidator(lambda v: v.lower()),
     ]
-    password: Annotated[SecretStr | None, Field(default=None, min_length=8)]
-
-    confirm_password: Annotated[
-        SecretStr | None, Field(default=None, min_length=8)
-    ]
-
-    @model_validator(mode="after")
-    def passwords_match(self) -> UserUpdate:
-        is_updating_passwords = all((self.password, self.confirm_password))
-
-        if is_updating_passwords and self.password != self.confirm_password:
-            raise ValueError("Passwords don't match")
-
-        return self
 
 
 class UserPublicResponse(UserBase):

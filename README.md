@@ -32,12 +32,12 @@ Progetto di studio, ispirato al corso FastAPI di Corey Schafer e poi esteso con 
 1. Clona il repository e installa le dipendenze:
 
    ```bash
-   git clone https://github.com/alessiotegoni/fastapi-corey-vps.git
-   cd fastapi-corey-vps
+   git clone https://github.com/alessiotegoni/fastapi-corey-blog.git
+   cd fastapi-corey-blog
    uv sync
    ```
 
-2. Crea un file `.env` nella root. Le variabili obbligatorie sono tre, le altre hanno un valore di default (vedi [config.py](config.py)):
+2. Crea un file `.env` nella root. Le variabili obbligatorie sono tre, le altre hanno un valore di default (vedi [app/core/config.py](app/core/config.py)):
 
    ```env
    DATABASE_URL=postgresql+psycopg://utente:password@localhost/blog
@@ -86,15 +86,20 @@ uv run pytest tests/ -v
 ## Struttura
 
 ```text
-main.py        app FastAPI, pagine web e gestione degli errori
-config.py      variabili d'ambiente tipizzate
-database.py    engine e sessione asincroni
-models.py      modelli SQLAlchemy (User, Post, PasswordResetToken)
-routers/       endpoint API: auth, users, posts
-schemas/       modelli Pydantic di richiesta e risposta
-utils/         JWT e hashing, immagini e S3, invio email
-alembic/       migrazioni del database
-templates/     pagine Jinja2
-tests/         test automatici
-scripts/       popolamento del database e verifica delle credenziali S3
+app/
+  main.py        app FastAPI: router, middleware, gestione degli errori
+  core/          variabili d'ambiente tipizzate, istanza Jinja2
+  db/            engine, sessione asincrona e modelli SQLAlchemy
+  routers/       endpoint API (auth, users, posts) e pagine HTML (pages)
+  services/      logica dell'applicazione ed eccezioni di dominio
+  schemas/       modelli Pydantic di richiesta e risposta
+  utils/         JWT e hashing, immagini e S3, invio email
+  templates/     pagine ed email Jinja2
+  static/        CSS, JavaScript, icone
+alembic/         migrazioni del database
+scripts/         popolamento del database e verifica delle credenziali S3
+tests/
+  api/           test delle API tramite client HTTP
+  services/      test dei service con il database di test
+  unit/          test di singole funzioni, senza database
 ```

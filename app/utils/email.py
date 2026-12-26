@@ -1,12 +1,10 @@
 from email.message import EmailMessage
 
 import aiosmtplib
-from fastapi.templating import Jinja2Templates
 from pydantic import SecretStr
 
-from config import settings
-
-templates = Jinja2Templates(directory="templates/email")
+from app.core.config import settings
+from app.core.templates import templates
 
 
 async def send_email(
@@ -25,16 +23,14 @@ async def send_email(
     if html_content:
         message.add_alternative(html_content, subtype="html")
 
-        await aiosmtplib.send(
-            message,
-            hostname=settings.mail_server,
-            port=settings.mail_port,
-            username=settings.mail_username
-            if settings.mail_username
-            else None,
-            password=settings.mail_password.get_secret_value() or None,
-            start_tls=settings.mail_use_tls,
-        )
+    await aiosmtplib.send(
+        message,
+        hostname=settings.mail_server,
+        port=settings.mail_port,
+        username=settings.mail_username if settings.mail_username else None,
+        password=settings.mail_password.get_secret_value() or None,
+        start_tls=settings.mail_use_tls,
+    )
 
 
 async def send_password_reset_email(
@@ -43,7 +39,7 @@ async def send_password_reset_email(
     reset_url = f"{settings.frontend_url}/reset-password?token={token.get_secret_value()}"
     expire_hours = f"{settings.reset_pwd_token_expire_minutes / 60: .1f}"
 
-    template = templates.env.get_template("password_reset.html.j2")
+    template = templates.env.get_template("email/password_reset.html.j2")
     html_content = template.render(
         reset_url=reset_url, username=username, expire_hours=expire_hours
     )

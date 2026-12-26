@@ -6,11 +6,11 @@ from pathlib import Path
 import httpx
 from sqlalchemy import delete, select, update
 
-import models
-from config import settings
-from database import AsyncSessionLocal, engine
-from main import app
-from utils.images import _get_s3_client
+import app.db.models as models
+from app.core.config import settings
+from app.db.session import AsyncSessionLocal, engine
+from app.utils.images import _get_s3_client
+from app.main import app
 
 POPULATE_IMAGES_DIR = Path("populate_images")
 
@@ -143,7 +143,7 @@ POSTS = [
         "content": "Getting CORS errors? FastAPI's CORSMiddleware is your friend. Just remember: be specific about allowed origins in production. Don't use '*' unless you really mean it.",
     },
     {
-        "title": "Async Database Queries",
+        "title": "Async Session Queries",
         "content": "Blocking database calls in async code? That's a performance killer. Use async drivers like psycopg (for PostgreSQL) or aiosqlite to keep your event loop happy.",
     },
     {

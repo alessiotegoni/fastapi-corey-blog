@@ -5,8 +5,8 @@ from datetime import UTC, datetime
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from config import settings
-from database import Base
+from app.core.config import settings
+from app.db.session import Base
 
 
 class User(Base):

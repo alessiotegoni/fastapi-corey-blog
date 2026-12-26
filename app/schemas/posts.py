@@ -44,6 +44,10 @@ class PostResponse(PostBase):
 
 
 class PaginatedPostsResponse(BaseModel):
+    # from_attributes permette di costruirla direttamente dal PostPage
+    # restituito da PostService (stessi nomi dei campi, has_more compreso).
+    model_config = ConfigDict(from_attributes=True)
+
     posts: list[PostResponse]
     total: int
     skip: int

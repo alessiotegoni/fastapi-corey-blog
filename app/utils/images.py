@@ -5,7 +5,7 @@ import boto3
 from PIL import Image, ImageOps
 from starlette.concurrency import run_in_threadpool
 
-from config import settings
+from app.core.config import settings
 
 # Gestione di immagini su aws s3
 

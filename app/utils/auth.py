@@ -10,9 +10,9 @@ from pwdlib import PasswordHash
 from pydantic import SecretStr
 from sqlalchemy import select
 
-import models
-from config import settings
-from database import Database
+from app.core.config import settings
+from app.db import models
+from app.db.session import Session
 
 password_hash = PasswordHash.recommended()
 
@@ -99,7 +99,7 @@ def hash_reset_token(token: SecretStr) -> str:
 
 async def get_current_user(
     token: Annotated[str, Depends(oauth2_scheme)],
-    db: Database,
+    db: Session,
 ) -> models.User:
     user_id = verify_access_token(token)
     if user_id is None:
